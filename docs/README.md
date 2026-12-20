@@ -3,3 +3,5 @@
 Lab documentation.
 
 Docs are reviewed monthly.
+
+Release notes live in docs/.
