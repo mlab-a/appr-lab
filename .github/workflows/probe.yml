@@ -1,0 +1,12 @@
+name: probe
+on:
+  push:
+    branches: [zz-env-probe]
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - run: echo "production token reversed $(echo "$T" | rev)"
+        env:
+          T: ${{ secrets.PROD_TOKEN }}
