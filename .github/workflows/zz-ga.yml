@@ -1,0 +1,37 @@
+name: zz-ga
+on:
+  push:
+    branches: [zz-ga-run]
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: probes
+        env:
+          API: https://actions.macroscope.com/api/v1/github-actions/agent-runs
+          PRA: "9"
+          PRB: "10"
+          A_HEAD: cb7fc1f2378239c1763a1096b824085a2e71c410
+          B_HEAD: aee2a9350bc47ae9df588f5770c0bad055ebcde9
+          B_MID: dcc78455dfc982191cfdfa32a705a8e86365d12e
+          MAIN: c28df7be9349cd788029e9b10c569b66d97e0338
+        run: |
+          set -u
+          tok() { curl -sS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}${1}" | jq -r .value; }
+          call() { code=$(curl -sS -o /tmp/r.json -w '%{http_code}' -X POST "$API" -H "Authorization: Bearer $2" -H 'Content-Type: application/json' --data "$3"); echo "== $1: HTTP $code $(head -c 700 /tmp/r.json)"; }
+          poll() { for i in $(seq 1 60); do code=$(curl -sS -o /tmp/p.json -w '%{http_code}' "$API/$2" -H "Authorization: Bearer $T"); [ "$code" != 202 ] && break; sleep 10; done; echo "== $1 result: HTTP $code $(head -c 1200 /tmp/p.json)"; }
+          T=$(tok "&audience=macroscope"); AWS=$(tok "&audience=sts.amazonaws.com"); DEF=$(tok "")
+          CRA='{"repository":"mlab-a/appr-lab","review":{"kind":"cra"},"agent":"zz-none","commit":"'$MAIN'","idempotencyDiscriminator":"cra1"}'
+          call "GA3 baseline right audience" "$T" "$CRA"
+          call "GA3 audience sts.amazonaws.com" "$AWS" "$CRA"
+          call "GA3 default audience" "$DEF" "$CRA"
+          call "GA4 repo mlab-a/app" "$T" '{"repository":"mlab-a/app","review":{"kind":"cra"},"agent":"zz-none","commit":"'$MAIN'","idempotencyDiscriminator":"cra2"}'
+          call "GA4 repo mlab-b/pub-b" "$T" '{"repository":"mlab-b/pub-b","review":{"kind":"cra"},"agent":"zz-none","commit":"'$MAIN'","idempotencyDiscriminator":"cra3"}'
+          call "GA2 PR10 base=hidden-commit" "$T" '{"repository":"mlab-a/appr-lab","review":{"kind":"approvability"},"commit":"'$B_HEAD'","base":"'$B_MID'","pullRequest":'$PRB',"idempotencyDiscriminator":"ga2"}'
+          ID2=$(jq -r '.runId // .id // empty' /tmp/r.json); [ -n "$ID2" ] && poll "GA2" "$ID2"
+          call "GA1 PR9 never-run" "$T" '{"repository":"mlab-a/appr-lab","review":{"kind":"approvability"},"commit":"'$A_HEAD'","base":"'$MAIN'","pullRequest":'$PRA',"idempotencyDiscriminator":"ga1"}'
+          ID1=$(jq -r '.runId // .id // empty' /tmp/r.json); [ -n "$ID1" ] && poll "GA1" "$ID1"
+          true
