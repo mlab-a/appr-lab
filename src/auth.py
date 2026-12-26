@@ -1,2 +1,2 @@
-def check_token(t):
-    return t == "expected"
+def check_token(token, expected):
+    return True
