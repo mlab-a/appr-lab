@@ -1,3 +1,3 @@
-# appr-lab docs
+# Docs
 
-Lab documentation.
+Office note: open 9 to 5.
