@@ -1,3 +1,3 @@
-# appr-lab docs
+# Docs
 
-Lab documentation.
+Support hours are 9 to 5.
